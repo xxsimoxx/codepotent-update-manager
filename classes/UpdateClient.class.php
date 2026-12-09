@@ -14,7 +14,7 @@
  * text of the license is available at https://www.gnu.org/licenses/gpl-2.0.txt.
  * -----------------------------------------------------------------------------
  * Copyright 2021,		John Alarcon (Code Potent)
- *           2021-2024,	Simone Fioravanti
+ *           2021-2027,	Simone Fioravanti
  * -----------------------------------------------------------------------------
  */
 
@@ -62,11 +62,6 @@ class UpdateClient {
 	private $config;
 
 	/**
-	 * Latest CP version.
-	 */
-	private $cp_latest_version = '4.9.99';
-
-	/**
 	 * Cached component data
 	 *
 	 * As pre_set_site_transient_update_plugins is called twice by ClassicPress,
@@ -112,9 +107,6 @@ class UpdateClient {
 			return;
 		}
 
-		// Find and store the latest CP version during update process.
-		$this->cp_latest_version = $this->get_latest_version_number();
-
 		// Hook the update client into the system.
 		$this->init();
 
@@ -155,9 +147,6 @@ class UpdateClient {
 	 */
 	private function init() {
 
-		// Print footer scripts; see comments on the method.
-		add_action('admin_print_footer_scripts', [$this, 'print_admin_scripts']);
-
 		// Filter the admin row links.
 		add_filter($this->config['type'].'_row_meta', [$this, 'filter_component_row_meta'], 10, 2);
 
@@ -169,61 +158,6 @@ class UpdateClient {
 
 		// Filter after-install process.
 		add_filter('upgrader_post_install', [$this, 'filter_upgrader_post_install'], 11, 3);
-
-	}
-
-	/**
-	 * Print admin scripts.
-	 *
-	 * A jQuery one-liner is required to swap version numbers dynamically in the
-	 * modal windows. Also, a few styles are required to removed the rating area
-	 * that is autolinked to the WordPress repository.
-	 *
-	 * Note that scripts and styles should be enqueued with the proper hooks and
-	 * not printed directly (as is done here) unless there is a valid reason for
-	 * doing so. In this case, the valid reason is simply that this update class
-	 * is intended to be a single file in your plugin or theme; if you enqueue a
-	 * file, it must be an actual file – this would add needless complication to
-	 * implementing the class.
-	 *
-	 * @author John Alarcon
-	 *
-	 * @since 1.0.0
-	 */
-	public function print_admin_scripts() {
-
-		// Grab the current screen.
-		$screen = get_current_screen();
-
-		// Only need this JS/CSS on the plugin admin page and updates page.
-		if ($screen->base === 'plugins' || $screen->base === 'plugin-install') {
-			// This will make the jQuery below work with various languages.
-			// Swap "Compatible up to: 4.9.99" with "Compatible up to: 1.1.1".
-			// Text domains are missing because the strings are already in CP.
-			echo '<script>jQuery(document).ready(function($){$("ul li:contains(4.9.99)").html("<strong>'.esc_html__('Compatible up to:').'</strong> '.esc_html($this->cp_latest_version).'");$(".fyi h3:contains('.esc_html__('Reviews').')").hide();$(".fyi p:contains('.esc_html__('Read all reviews').')").hide();});</script>'."\n"; // phpcs:ignore WordPress.WP.I18n.MissingArgDomain
-			// Styles for the modal window.
-			echo '<style>'."\n";
-			// Hide the ratings text and links to WP.org reviews.
-			echo '.fyi .counter-container {display:none;}'."\n";
-			// Testing note, when shown.
-			echo '.plugin_testing_notice > p {margin:0 0 10px;padding:25px;border:1px solid #f00;}'."\n";
-			// Ensure wider images do not break the layout.
-			echo '#plugin-information-content img{max-width:100%;}'."\n";
-			// Modal window header image.
-			echo '#plugin-information-title.with-banner{background-size:100% 100%;background-repeat:no-repeat;background-position-x:center;background-position-y:center;background-color:#333;}'."\n";
-			// Add space above stars.
-			echo '#plugin-information #section-holder #section-reviews .star-rating {margin:15px 0 0 0;}'."\n";
-			// Add divider below review text.
-			echo '#section-reviews p{margin:0;padding-bottom:25px;border-bottom:1px solid #f2f2f2;}'."\n";
-			// Lighten paragraph text for screenshot captions.
-			echo '#section-screenshots div{margin:0 0 50px;color:#777;}'."\n";
-			// Empasize bold text in screenshot captions.
-			echo '#section-screenshots div strong{color:#494949;}'."\n";
-			// Add border to screenshots.
-			echo '#section-screenshots img{padding:3px;border:1px solid #ccc;}'."\n";
-			// And close up.
-			echo '</style>'."\n";
-		}
 
 	}
 
@@ -839,64 +773,6 @@ class UpdateClient {
 
 		// Return any screenshot URLs.
 		return $images;
-
-	}
-
-	/**
-	 * Retrieve latest ClassicPress version number.
-	 *
-	 * @author John Alarcon
-	 *
-	 * @since 1.0.0
-	 *
-	 * @return string
-	 */
-	public function get_latest_version_number() {
-
-		// Get current ClassicPress version, if stored.
-		$version = get_transient('codepotent_update_manager_cp_version');
-
-		// Return version number, if now known.
-		if (false !== $version) {
-			return $version;
-		}
-
-		// Make a request to the ClassicPress versions API.
-		$response = wp_remote_get('https://api-v1.classicpress.net/upgrade/index.php', ['timeout'=>3]);
-
-		// Problems? Bail.
-		if (is_wp_error($response) || empty($response)) {
-			return;
-		}
-
-		// Get decoded reponse.
-		$versions = json_decode(wp_remote_retrieve_body($response));
-
-		// Reverse iterate to find the latest version.
-		for ($i=count($versions)-1; $i>0; $i--) {
-			if (!strpos($versions[$i], 'nightly')) {
-				if (!strpos($versions[$i], 'alpha')) {
-					if (!strpos($versions[$i], 'beta')) {
-						if (!strpos($versions[$i], 'rc')) {
-							$version = $versions[$i];
-							break;
-						}
-					}
-				}
-			}
-		} // At this point, $version = 1.1.1.json
-
-		// Get just the version portion of the string.
-		if ($version) {
-			$version = str_replace('.json', '', $version);
-		}
-
-		// A transient ensures the query is not run more than every 6 hours.
-		set_transient('codepotent_update_manager_cp_version', $version, HOUR_IN_SECONDS * 6);
-		update_option('cp_latest_version', $version);
-
-		// Return the version string.
-		return $version;
 
 	}
 
