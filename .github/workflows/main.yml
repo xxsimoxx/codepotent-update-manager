@@ -1,4 +1,4 @@
-name: Generate Installable Plugin, and Upload as Release Asset
+name: Generate Installable Plugin or Theme, and Upload as Release Asset
 on:
   release:
     types: [published]
@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
       - name: setup git config
         run: |
           git config user.name "GitHub Actions Bot"
