@@ -205,7 +205,7 @@ class Parsedown
                 continue;
             }
 
-            while (($beforeTab = strstr($line, "\t", true)) !== false)
+            while (($beforeTab = strstr($line, "\t", true)) !== false) // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
             {
                 $shortage = 4 - mb_strlen($beforeTab, 'utf-8') % 4;
 
@@ -1168,7 +1168,7 @@ class Parsedown
 
         # $excerpt is based on the first occurrence of a marker
 
-        while ($excerpt = strpbrk($text, $this->inlineMarkerList))
+        while ($excerpt = strpbrk($text, $this->inlineMarkerList))  // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition.FoundInWhileCondition
         {
             $marker = $excerpt[0];
 
